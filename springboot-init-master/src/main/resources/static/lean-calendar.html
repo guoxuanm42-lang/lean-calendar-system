@@ -1,0 +1,1592 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>集团精益日历管理系统 | Lean Calendar Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: #f0f2f5;
+        }
+        
+        .lean-gradient {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+        
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 1px;
+            background: #e5e7eb;
+        }
+        
+        .calendar-day {
+            background: white;
+            min-height: 120px;
+            transition: all 0.3s ease;
+        }
+        
+        .calendar-day:hover {
+            background: #f9fafb;
+            transform: scale(1.02);
+            z-index: 10;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        
+        .event-card {
+            transition: all 0.2s ease;
+            cursor: pointer;
+        }
+        
+        .event-card:hover {
+            transform: translateX(4px);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .type-training { border-left: 4px solid #3b82f6; background: #eff6ff; }
+        .type-kaizen { border-left: 4px solid #10b981; background: #ecfdf5; }
+        .type-audit { border-left: 4px solid #f59e0b; background: #fffbeb; }
+        .type-project { border-left: 4px solid #8b5cf6; background: #f5f3ff; }
+        
+        .priority-high { border-right: 3px solid #ef4444; }
+        .priority-medium { border-right: 3px solid #f59e0b; }
+        .priority-low { border-right: 3px solid #10b981; }
+        
+        .filter-chip {
+            transition: all 0.2s;
+        }
+        
+        .filter-chip.active {
+            background: #4f46e5;
+            color: white;
+            transform: scale(1.05);
+        }
+        
+        .notification-toast {
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+        
+        .progress-ring {
+            transform: rotate(-90deg);
+        }
+        
+        .timeline-line {
+            background: linear-gradient(to bottom, #4f46e5, #7c3aed);
+        }
+        
+        .kanban-column {
+            min-height: 400px;
+            background: #f3f4f6;
+            border-radius: 0.5rem;
+        }
+        
+        .stats-card {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- 顶部导航 -->
+    <nav class="lean-gradient text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center space-x-4">
+                    <i class="fas fa-industry text-2xl"></i>
+                    <div>
+                        <h1 class="text-xl font-bold">集团精益日历</h1>
+                        <p class="text-xs opacity-80">Lean Management System</p>
+                    </div>
+                </div>
+                
+                <div class="flex items-center space-x-4">
+                    <button onclick="toggleView('calendar')" class="nav-btn px-4 py-2 rounded-lg bg-white/20 hover:bg-white/30 transition">
+                        <i class="fas fa-calendar-alt mr-2"></i>日历视图
+                    </button>
+                    <button onclick="toggleView('kanban')" class="nav-btn px-4 py-2 rounded-lg hover:bg-white/20 transition">
+                        <i class="fas fa-columns mr-2"></i>看板视图
+                    </button>
+                    <button onclick="toggleView('timeline')" class="nav-btn px-4 py-2 rounded-lg hover:bg-white/20 transition">
+                        <i class="fas fa-stream mr-2"></i>时间轴
+                    </button>
+                    
+                    <div class="relative">
+                        <button onclick="toggleNotifications()" class="p-2 rounded-full bg-white/20 hover:bg-white/30 relative">
+                            <i class="fas fa-bell"></i>
+                            <span class="absolute -top-1 -right-1 bg-red-500 text-xs rounded-full w-5 h-5 flex items-center justify-center" id="notifCount">3</span>
+                        </button>
+                    </div>
+                    
+                    <div class="flex items-center space-x-2 bg-white/20 rounded-full px-4 py-1">
+                        <img src="https://ui-avatars.com/api/?name=Admin&background=random" class="w-8 h-8 rounded-full">
+                        <span class="text-sm">管理员</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <!-- 统计卡片 -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+            <div class="stats-card rounded-xl p-6 shadow-lg transform hover:scale-105 transition">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-sm opacity-80" id="totalLabel">本期活动总数</p>
+                        <h3 class="text-3xl font-bold mt-2" id="totalEvents">24</h3>
+                    </div>
+                    <i class="fas fa-calendar-check text-3xl opacity-50"></i>
+                </div>
+                <div class="mt-4 text-sm opacity-80 flex items-center" id="totalDelta"></div>
+            </div>
+            
+            <div class="bg-white rounded-xl p-6 shadow-lg border-l-4 border-blue-500">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">培训计划</p>
+                        <h3 class="text-3xl font-bold text-gray-800 mt-2" id="trainingCount">8</h3>
+                    </div>
+                    <div class="p-3 bg-blue-100 rounded-lg">
+                        <i class="fas fa-graduation-cap text-blue-600 text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-gray-600">
+                    <span class="w-2 h-2 bg-green-500 rounded-full mr-2"></span>
+                    <span id="trainingOngoing">5</span>个正在进行
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl p-6 shadow-lg border-l-4 border-green-500">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">改善项目</p>
+                        <h3 class="text-3xl font-bold text-gray-800 mt-2" id="kaizenCount">12</h3>
+                    </div>
+                    <div class="p-3 bg-green-100 rounded-lg">
+                        <i class="fas fa-chart-line text-green-600 text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-gray-600">
+                    <span class="w-2 h-2 bg-yellow-500 rounded-full mr-2"></span>
+                    <span id="kaizenReview">3</span>个待审批
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-xl p-6 shadow-lg border-l-4 border-purple-500">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <p class="text-gray-500 text-sm">参与部门</p>
+                        <h3 class="text-3xl font-bold text-gray-800 mt-2" id="deptCount">6</h3>
+                    </div>
+                    <div class="p-3 bg-purple-100 rounded-lg">
+                        <i class="fas fa-building text-purple-600 text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-gray-600">
+                    <span class="w-2 h-2 bg-blue-500 rounded-full mr-2"></span>
+                    跨部门协作 4项
+                </div>
+            </div>
+        </div>
+
+        <!-- 筛选工具栏 -->
+        <div class="bg-white rounded-xl shadow-md p-4 mb-6">
+            <div class="flex flex-wrap gap-4 items-center justify-between">
+                <div class="flex flex-wrap gap-2 items-center">
+                    <span class="text-gray-600 font-medium mr-2"><i class="fas fa-filter mr-2"></i>筛选:</span>
+                    
+                    <!-- 部门筛选 -->
+                    <div class="relative group">
+                        <button class="filter-chip px-4 py-2 rounded-full bg-gray-100 text-gray-700 text-sm font-medium flex items-center" onclick="toggleFilterMenu('dept')">
+                            <i class="fas fa-building mr-2"></i>
+                            <span id="deptLabel">所有部门</span>
+                            <i class="fas fa-chevron-down ml-2 text-xs"></i>
+                        </button>
+                        <div id="deptMenu" class="hidden absolute top-full mt-2 w-48 bg-white rounded-lg shadow-xl border z-20 p-2">
+                            <div class="space-y-1">
+                                <button onclick="filterByDept('all')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">所有部门</button>
+                                <button onclick="filterByDept('production')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">生产制造部</button>
+                                <button onclick="filterByDept('quality')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">质量管理部</button>
+                                <button onclick="filterByDept('logistics')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">供应链物流</button>
+                                <button onclick="filterByDept('engineering')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">工程技术部</button>
+                                <button onclick="filterByDept('admin')" class="w-full text-left px-3 py-2 rounded hover:bg-gray-100 text-sm">行政人事部</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 类型筛选 -->
+                    <div class="flex gap-2" id="typeFilters">
+                        <button onclick="toggleType('training')" class="filter-chip active px-4 py-2 rounded-full bg-blue-100 text-blue-700 text-sm font-medium border border-blue-200" data-type="training">
+                            <i class="fas fa-graduation-cap mr-1"></i> 培训
+                        </button>
+                        <button onclick="toggleType('kaizen')" class="filter-chip active px-4 py-2 rounded-full bg-green-100 text-green-700 text-sm font-medium border border-green-200" data-type="kaizen">
+                            <i class="fas fa-tools mr-1"></i> 改善
+                        </button>
+                        <button onclick="toggleType('audit')" class="filter-chip active px-4 py-2 rounded-full bg-yellow-100 text-yellow-700 text-sm font-medium border border-yellow-200" data-type="audit">
+                            <i class="fas fa-clipboard-check mr-1"></i> 审核
+                        </button>
+                        <button onclick="toggleType('project')" class="filter-chip active px-4 py-2 rounded-full bg-purple-100 text-purple-700 text-sm font-medium border border-purple-200" data-type="project">
+                            <i class="fas fa-project-diagram mr-1"></i> 项目
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="openModal()" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-md flex items-center">
+                        <i class="fas fa-plus mr-2"></i>新建活动
+                    </button>
+                    <button onclick="exportData()" class="px-4 py-2 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">
+                        <i class="fas fa-download mr-2"></i>导出
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 日历视图 -->
+        <div id="calendarView" class="bg-white rounded-xl shadow-lg overflow-hidden">
+            <!-- 日历头部 -->
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+                <div class="flex items-center space-x-4">
+                    <button onclick="changeMonth(-1)" class="p-2 hover:bg-gray-200 rounded-full transition">
+                        <i class="fas fa-chevron-left text-gray-600"></i>
+                    </button>
+                    <h2 class="text-2xl font-bold text-gray-800" id="currentMonth">2024年1月</h2>
+                    <button onclick="changeMonth(1)" class="p-2 hover:bg-gray-200 rounded-full transition">
+                        <i class="fas fa-chevron-right text-gray-600"></i>
+                    </button>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="setToday()" class="px-4 py-2 text-sm font-medium text-indigo-600 hover:bg-indigo-50 rounded-lg transition">今天</button>
+                    <div class="flex bg-gray-200 rounded-lg p-1">
+                        <button id="calendarModeMonth" onclick="setCalendarMode('month')" class="px-3 py-1 rounded-md bg-white shadow-sm text-sm font-medium text-gray-800">月</button>
+                        <button id="calendarModeWeek" onclick="setCalendarMode('week')" class="px-3 py-1 rounded-md text-sm font-medium text-gray-600 hover:text-gray-800">周</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 星期标题 -->
+            <div class="grid grid-cols-7 gap-px bg-gray-200 border-b border-gray-200">
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周日</div>
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周一</div>
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周二</div>
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周三</div>
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周四</div>
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周五</div>
+                <div class="bg-gray-50 py-3 text-center text-sm font-semibold text-gray-600">周六</div>
+            </div>
+
+            <!-- 日历网格 -->
+            <div id="calendarGrid" class="calendar-grid">
+                <!-- 动态生成 -->
+            </div>
+        </div>
+
+        <!-- 看板视图 (默认隐藏) -->
+        <div id="kanbanView" class="hidden grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div class="kanban-column p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-gray-700 flex items-center">
+                        <span class="w-3 h-3 bg-gray-400 rounded-full mr-2"></span>
+                        待计划
+                        <span id="kanban-count-planned" class="ml-2 bg-gray-200 text-gray-600 text-xs px-2 py-1 rounded-full">0</span>
+                    </h3>
+                    <button class="text-gray-400 hover:text-gray-600"><i class="fas fa-plus"></i></button>
+                </div>
+                <div class="space-y-3" id="kanban-todo">
+                    <!-- 动态内容 -->
+                </div>
+            </div>
+            
+            <div class="kanban-column p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-gray-700 flex items-center">
+                        <span class="w-3 h-3 bg-blue-500 rounded-full mr-2"></span>
+                        进行中
+                        <span id="kanban-count-ongoing" class="ml-2 bg-blue-100 text-blue-600 text-xs px-2 py-1 rounded-full">0</span>
+                    </h3>
+                </div>
+                <div class="space-y-3" id="kanban-progress">
+                    <!-- 动态内容 -->
+                </div>
+            </div>
+            
+            <div class="kanban-column p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-gray-700 flex items-center">
+                        <span class="w-3 h-3 bg-yellow-500 rounded-full mr-2"></span>
+                        审核中
+                        <span id="kanban-count-review" class="ml-2 bg-yellow-100 text-yellow-600 text-xs px-2 py-1 rounded-full">0</span>
+                    </h3>
+                </div>
+                <div class="space-y-3" id="kanban-review">
+                    <!-- 动态内容 -->
+                </div>
+            </div>
+            
+            <div class="kanban-column p-4">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-gray-700 flex items-center">
+                        <span class="w-3 h-3 bg-green-500 rounded-full mr-2"></span>
+                        已完成
+                        <span id="kanban-count-completed" class="ml-2 bg-green-100 text-green-600 text-xs px-2 py-1 rounded-full">0</span>
+                    </h3>
+                </div>
+                <div class="space-y-3" id="kanban-done">
+                    <!-- 动态内容 -->
+                </div>
+            </div>
+        </div>
+
+        <!-- 时间轴视图 (默认隐藏) -->
+        <div id="timelineView" class="hidden bg-white rounded-xl shadow-lg p-8">
+            <div class="relative">
+                <div class="absolute left-8 top-0 bottom-0 w-1 timeline-line rounded-full"></div>
+                <div id="timelineContent" class="space-y-8">
+                    <!-- 动态生成 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 通知侧边栏 -->
+    <div id="notificationPanel" class="fixed right-0 top-0 h-full w-96 bg-white shadow-2xl transform translate-x-full transition-transform duration-300 z-50 overflow-y-auto">
+        <div class="p-6 border-b border-gray-200 flex justify-between items-center bg-gray-50">
+            <h3 class="text-lg font-bold text-gray-800">
+                <i class="fas fa-bell mr-2 text-indigo-600"></i>通知中心
+            </h3>
+            <div class="flex items-center gap-3">
+                <button onclick="openNotificationModal()" class="px-3 py-1.5 text-sm font-medium bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition">
+                    <i class="fas fa-plus mr-1"></i>新增
+                </button>
+                <button onclick="toggleNotifications()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+        </div>
+        <div class="p-4 space-y-3" id="notificationList">
+        </div>
+    </div>
+
+    <div id="notificationModal" onclick="closeNotificationModal()" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center backdrop-blur-sm">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-t-2xl">
+                <h3 id="notificationModalTitle" class="text-xl font-bold"><i class="fas fa-bell mr-2"></i>新增通知</h3>
+                <button onclick="closeNotificationModal()" class="hover:bg-white/20 rounded-full p-2 transition">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <form id="notificationForm" class="p-6 space-y-6" onsubmit="submitNotification(event)">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">标题</label>
+                    <input id="notifTitle" type="text" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="输入通知标题...">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">内容</label>
+                    <textarea id="notifContent" required rows="4" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="输入通知内容..."></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">通知类型</label>
+                        <select id="notifType" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                            <option value="notice">公告</option>
+                            <option value="training">培训</option>
+                            <option value="kaizen">改善</option>
+                            <option value="audit">审核</option>
+                            <option value="project">项目</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">关联活动ID（可选）</label>
+                        <input id="notifEventId" type="number" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="活动ID">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">接收用户ID（可选，逗号分隔；留空=全员）</label>
+                    <input id="notifReceivers" type="text" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="例如：1001,1002">
+                </div>
+                <div class="flex justify-end gap-4">
+                    <button type="button" onclick="closeNotificationModal()" class="px-6 py-2 text-gray-600 hover:bg-gray-100 rounded-lg transition">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-md">
+                        <i class="fas fa-paper-plane mr-2"></i>发布
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 新建/编辑活动模态框 -->
+    <div id="eventModal" onclick="closeModal()" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center backdrop-blur-sm">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
+            <div class="p-6 border-b border-gray-200 flex justify-between items-center bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-t-2xl">
+                <h3 id="eventModalTitle" class="text-xl font-bold"><i class="fas fa-calendar-plus mr-2"></i>新建精益活动</h3>
+                <button onclick="closeModal()" class="hover:bg-white/20 rounded-full p-2 transition">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            
+            <form id="eventForm" class="p-6 space-y-6" onsubmit="saveEvent(event)">
+                <div class="grid grid-cols-2 gap-6">
+                    <div class="col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">活动标题</label>
+                        <input type="text" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-transparent" placeholder="输入活动名称...">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">活动类型</label>
+                        <select class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                            <option value="training">培训教育</option>
+                            <option value="kaizen">改善活动</option>
+                            <option value="audit">审核评估</option>
+                            <option value="project">项目推进</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">责任部门</label>
+                        <select class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                            <option value="production">生产制造部</option>
+                            <option value="quality">质量管理部</option>
+                            <option value="logistics">供应链物流</option>
+                            <option value="engineering">工程技术部</option>
+                            <option value="admin">行政人事部</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">开始日期</label>
+                        <input type="date" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">结束日期</label>
+                        <input type="date" required class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">优先级</label>
+                        <div class="flex gap-4">
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="priority" value="high" class="text-red-600 focus:ring-red-500">
+                                <span class="ml-2 text-sm text-gray-700">高</span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="priority" value="medium" checked class="text-yellow-600 focus:ring-yellow-500">
+                                <span class="ml-2 text-sm text-gray-700">中</span>
+                            </label>
+                            <label class="flex items-center cursor-pointer">
+                                <input type="radio" name="priority" value="low" class="text-green-600 focus:ring-green-500">
+                                <span class="ml-2 text-sm text-gray-700">低</span>
+                            </label>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">状态</label>
+                        <select class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500">
+                            <option value="planned">计划中</option>
+                            <option value="ongoing">进行中</option>
+                            <option value="review">审核中</option>
+                            <option value="completed">已完成</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">活动描述</label>
+                    <textarea rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" placeholder="详细描述活动内容、目标和预期成果..."></textarea>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">参与人员</label>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="participantInput" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" placeholder="添加参与人员...">
+                        <button type="button" onclick="addParticipant()" class="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
+                            <i class="fas fa-plus"></i>
+                        </button>
+                    </div>
+                    <div id="participantTags" class="flex flex-wrap gap-2">
+                        <!-- 动态标签 -->
+                    </div>
+                </div>
+                
+                <div class="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                    <button type="button" onclick="closeModal()" class="px-6 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition">取消</button>
+                    <button type="submit" class="px-6 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition shadow-md">
+                        <i class="fas fa-save mr-2"></i>保存活动
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 活动详情弹窗 -->
+    <div id="detailModal" onclick="closeDetail()" class="fixed inset-0 bg-black/50 hidden z-50 flex items-center justify-center backdrop-blur-sm">
+        <div onclick="event.stopPropagation()" class="bg-white rounded-2xl shadow-2xl w-full max-w-lg m-4 overflow-hidden">
+            <div id="detailHeader" class="p-6 text-white">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <span id="detailType" class="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-white/20 text-gray-900 mb-2">培训</span>
+                        <h3 id="detailTitle" class="text-2xl font-bold text-gray-900">5S现场管理培训</h3>
+                    </div>
+                    <button onclick="closeDetail()" class="text-white/80 hover:text-white">
+                        <i class="fas fa-times text-xl"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="p-6 space-y-4">
+                <div class="flex items-center text-gray-600">
+                    <i class="fas fa-calendar-alt w-6 text-center mr-3 text-gray-400"></i>
+                    <span id="detailDate">2024年1月15日 - 2024年1月16日</span>
+                </div>
+                
+                <div class="flex items-center text-gray-600">
+                    <i class="fas fa-building w-6 text-center mr-3 text-gray-400"></i>
+                    <span id="detailDept">生产制造部</span>
+                </div>
+                
+                <div class="flex items-center text-gray-600">
+                    <i class="fas fa-flag w-6 text-center mr-3 text-gray-400"></i>
+                    <span id="detailPriority" class="px-2 py-1 rounded text-xs font-medium bg-red-100 text-red-700">高优先级</span>
+                </div>
+                
+                <div class="border-t border-gray-200 pt-4">
+                    <h4 class="font-semibold text-gray-800 mb-2">活动描述</h4>
+                    <p id="detailDesc" class="text-gray-600 text-sm leading-relaxed">
+                        针对车间一线员工进行的5S管理培训，包含整理、整顿、清扫、清洁、素养五个方面的实操演练。
+                    </p>
+                </div>
+                
+                <div>
+                    <h4 class="font-semibold text-gray-800 mb-2">参与人员</h4>
+                    <div id="detailParticipants" class="flex flex-wrap gap-2">
+                        <span class="px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-700">张三</span>
+                        <span class="px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-700">李四</span>
+                        <span class="px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-700">王五</span>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3 pt-4">
+                    <button onclick="editCurrentEvent()" class="flex-1 py-2 border border-indigo-600 text-indigo-600 rounded-lg hover:bg-indigo-50 transition">
+                        <i class="fas fa-edit mr-2"></i>编辑
+                    </button>
+                    <button onclick="deleteCurrentEvent()" class="flex-1 py-2 border border-red-600 text-red-600 rounded-lg hover:bg-red-50 transition">
+                        <i class="fas fa-trash-alt mr-2"></i>删除
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let events = [];
+        const monthEventsCache = {};
+
+        const DEFAULT_CREATOR_ID = 1001;
+        const deptIdToCode = {
+            '1': 'production',
+            '2': 'quality',
+            '3': 'logistics',
+            '4': 'engineering',
+            '5': 'admin',
+        };
+        const deptCodeToId = {
+            production: 1,
+            quality: 2,
+            logistics: 3,
+            engineering: 4,
+            admin: 5,
+        };
+
+        let currentDate = new Date();
+        let currentView = 'calendar';
+        let currentCalendarMode = 'month';
+        let selectedEvent = null;
+        let editingEventId = null;
+        let filters = {
+            dept: 'all',
+            types: ['training', 'kaizen', 'audit', 'project']
+        };
+
+        document.addEventListener('DOMContentLoaded', function() {
+            reloadMonthAndRefreshViews();
+            refreshUnreadCount();
+        });
+
+        function getCurrentMonthParam() {
+            const year = currentDate.getFullYear();
+            const month = String(currentDate.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        }
+
+        async function apiGet(path) {
+            const res = await fetch(path);
+            const json = await res.json();
+            if (!json || json.code !== 0) {
+                throw new Error((json && json.message) ? json.message : '请求失败');
+            }
+            return json.data;
+        }
+
+        async function apiPost(path, body) {
+            const res = await fetch(path, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            const json = await res.json();
+            if (!json || json.code !== 0) {
+                throw new Error((json && json.message) ? json.message : '请求失败');
+            }
+            return json.data;
+        }
+
+        async function reloadMonthEvents() {
+            const month = getCurrentMonthParam();
+            const query = new URLSearchParams({ month });
+            const data = await apiGet(`/api/events?${query.toString()}`);
+            events = (data || []).map(e => ({
+                id: e.id,
+                title: e.title,
+                type: e.type,
+                dept: deptIdToCode[String(e.deptId)] || 'production',
+                start: e.startDate,
+                end: e.endDate || e.startDate,
+                priority: e.priority,
+                status: e.status,
+                description: e.description || '',
+                participants: Array.isArray(e.participants) ? e.participants : [],
+            }));
+        }
+
+        async function reloadMonthAndRefreshViews() {
+            try {
+                await reloadMonthEvents();
+                refreshViews();
+            } catch (e) {
+                showToast(e && e.message ? e.message : '加载失败', 'info');
+            }
+        }
+
+        function renderCalendar() {
+            const year = currentDate.getFullYear();
+            const month = currentDate.getMonth();
+            
+            if (currentCalendarMode === 'week') {
+                const weekStart = new Date(currentDate);
+                weekStart.setDate(currentDate.getDate() - currentDate.getDay());
+                const weekEnd = new Date(weekStart);
+                weekEnd.setDate(weekStart.getDate() + 6);
+                const formatFull = (date) => `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+                document.getElementById('currentMonth').textContent = `${formatFull(weekStart)} - ${formatFull(weekEnd)}`;
+            } else {
+                document.getElementById('currentMonth').textContent = `${year}年${month + 1}月`;
+            }
+            
+            const firstDay = new Date(year, month, 1).getDay();
+            const daysInMonth = new Date(year, month + 1, 0).getDate();
+            const daysInPrevMonth = new Date(year, month, 0).getDate();
+            
+            const grid = document.getElementById('calendarGrid');
+            grid.innerHTML = '';
+            if (currentCalendarMode === 'week') {
+                const weekStart = new Date(currentDate);
+                weekStart.setDate(currentDate.getDate() - currentDate.getDay());
+                for (let i = 0; i < 7; i++) {
+                    const date = new Date(weekStart);
+                    date.setDate(weekStart.getDate() + i);
+                    const isOtherMonth = date.getMonth() !== month;
+                    const day = date.getDate();
+                    const cell = createDayCell(day, isOtherMonth);
+                    const dateStr = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                    const dayEvents = getFilteredEvents().filter(e => {
+                        const start = new Date(e.start);
+                        const end = new Date(e.end);
+                        const current = new Date(dateStr);
+                        return current >= start && current <= end;
+                    });
+                    dayEvents.forEach(event => {
+                        const eventEl = document.createElement('div');
+                        eventEl.className = `event-card type-${event.type} priority-${event.priority} p-2 mb-1 rounded text-xs`;
+                        eventEl.innerHTML = `
+                            <div class="font-semibold truncate">${event.title}</div>
+                            <div class="text-gray-500 truncate">${getDeptName(event.dept)}</div>
+                        `;
+                        eventEl.onclick = (e) => {
+                            e.stopPropagation();
+                            showDetail(event);
+                        };
+                        cell.querySelector('.events-container').appendChild(eventEl);
+                    });
+                    const today = new Date();
+                    if (date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && day === today.getDate()) {
+                        cell.classList.add('ring-2', 'ring-indigo-500', 'ring-inset');
+                    }
+                    grid.appendChild(cell);
+                }
+                return;
+            }
+
+            for (let i = firstDay - 1; i >= 0; i--) {
+                const day = daysInPrevMonth - i;
+                const cell = createDayCell(day, true);
+                grid.appendChild(cell);
+            }
+            
+            for (let day = 1; day <= daysInMonth; day++) {
+                const cell = createDayCell(day, false);
+                const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                
+                const dayEvents = getFilteredEvents().filter(e => {
+                    const start = new Date(e.start);
+                    const end = new Date(e.end);
+                    const current = new Date(dateStr);
+                    return current >= start && current <= end;
+                });
+                
+                dayEvents.forEach(event => {
+                    const eventEl = document.createElement('div');
+                    eventEl.className = `event-card type-${event.type} priority-${event.priority} p-2 mb-1 rounded text-xs`;
+                    eventEl.innerHTML = `
+                        <div class="font-semibold truncate">${event.title}</div>
+                        <div class="text-gray-500 truncate">${getDeptName(event.dept)}</div>
+                    `;
+                    eventEl.onclick = (e) => {
+                        e.stopPropagation();
+                        showDetail(event);
+                    };
+                    cell.querySelector('.events-container').appendChild(eventEl);
+                });
+                
+                const today = new Date();
+                if (year === today.getFullYear() && month === today.getMonth() && day === today.getDate()) {
+                    cell.classList.add('ring-2', 'ring-indigo-500', 'ring-inset');
+                }
+                
+                grid.appendChild(cell);
+            }
+            
+            const remainingCells = 42 - (firstDay + daysInMonth);
+            for (let day = 1; day <= remainingCells; day++) {
+                const cell = createDayCell(day, true);
+                grid.appendChild(cell);
+            }
+        }
+
+        function createDayCell(day, isOtherMonth) {
+            const cell = document.createElement('div');
+            cell.className = `calendar-day p-2 ${isOtherMonth ? 'bg-gray-50 text-gray-400' : 'bg-white'}`;
+            cell.innerHTML = `
+                <div class="font-semibold text-sm mb-1 ${isOtherMonth ? 'text-gray-400' : 'text-gray-700'}">${day}</div>
+                <div class="events-container space-y-1"></div>
+            `;
+            return cell;
+        }
+
+        function renderKanban() {
+            const statuses = ['planned', 'ongoing', 'review', 'completed'];
+            const containers = ['kanban-todo', 'kanban-progress', 'kanban-review', 'kanban-done'];
+            const countIds = ['kanban-count-planned', 'kanban-count-ongoing', 'kanban-count-review', 'kanban-count-completed'];
+            
+            statuses.forEach((status, index) => {
+                const container = document.getElementById(containers[index]);
+                container.innerHTML = '';
+                
+                const statusEvents = getFilteredEvents().filter(e => e.status === status);
+                const countEl = document.getElementById(countIds[index]);
+                if (countEl) {
+                    countEl.textContent = String(statusEvents.length);
+                }
+                
+                if (statusEvents.length === 0) {
+                    const empty = document.createElement('div');
+                    empty.className = 'border-2 border-dashed border-gray-300 text-gray-400 text-sm rounded-lg p-4 text-center';
+                    empty.textContent = '暂无活动';
+                    container.appendChild(empty);
+                    return;
+                }
+
+                statusEvents.forEach(event => {
+                    const card = document.createElement('div');
+                    card.className = `bg-white p-4 rounded-lg shadow-sm border-l-4 type-${event.type} cursor-pointer hover:shadow-md transition`;
+                    card.innerHTML = `
+                        <div class="flex justify-between items-start mb-2">
+                            <span class="text-xs font-semibold px-2 py-1 rounded bg-gray-100 text-gray-600">${getTypeName(event.type)}</span>
+                            <span class="text-xs text-gray-400">${formatDate(event.start)}</span>
+                        </div>
+                        <h4 class="font-bold text-gray-800 mb-1">${event.title}</h4>
+                        <p class="text-xs text-gray-500 mb-3">${getDeptName(event.dept)}</p>
+                        <div class="flex justify-between items-center">
+                            <div class="flex -space-x-2">
+                                ${event.participants.slice(0, 3).map(p => `
+                                    <div class="w-6 h-6 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs border-2 border-white">
+                                        ${p.charAt(0)}
+                                    </div>
+                                `).join('')}
+                                ${event.participants.length > 3 ? `<div class="w-6 h-6 rounded-full bg-gray-100 text-gray-600 flex items-center justify-center text-xs border-2 border-white">+${event.participants.length - 3}</div>` : ''}
+                            </div>
+                            <span class="priority-${event.priority} w-2 h-2 rounded-full"></span>
+                        </div>
+                    `;
+                    card.onclick = () => showDetail(event);
+                    container.appendChild(card);
+                });
+            });
+        }
+
+        function renderTimeline() {
+            const container = document.getElementById('timelineContent');
+            container.innerHTML = '';
+            
+            const sortedEvents = getFilteredEvents()
+                .sort((a, b) => new Date(a.start) - new Date(b.start));
+            const grouped = new Map();
+
+            sortedEvents.forEach(event => {
+                const key = formatDate(event.start);
+                if (!grouped.has(key)) {
+                    grouped.set(key, []);
+                }
+                grouped.get(key).push(event);
+            });
+
+            Array.from(grouped.entries()).forEach(([key, groupEvents]) => {
+                const label = key;
+                const item = document.createElement('div');
+                item.className = 'relative pl-12 pb-8';
+                item.innerHTML = `
+                    <div class="absolute left-6 top-0 w-4 h-4 bg-white border-4 border-indigo-600 rounded-full -translate-x-1/2 z-10"></div>
+                    <div class="bg-white p-6 rounded-xl shadow-md transition">
+                        <div class="flex items-center justify-between mb-4">
+                            <span class="text-sm font-semibold text-indigo-600 flex items-center">
+                                <span class="w-2 h-2 bg-indigo-500 rounded-full mr-2"></span>
+                                ${label}
+                            </span>
+                            <span class="text-xs text-gray-400">${groupEvents.length}项</span>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${groupEvents.map(event => `
+                                <div class="bg-gray-50 p-4 rounded-lg border-l-4 type-${event.type} hover:shadow-md transition cursor-pointer" onclick='showDetail(${JSON.stringify(event)})'>
+                                    <div class="flex justify-between items-start mb-2">
+                                        <h3 class="text-base font-bold text-gray-800">${event.title}</h3>
+                                        <span class="px-2 py-1 rounded-full text-xs font-semibold bg-white text-gray-600">${getTypeName(event.type)}</span>
+                                    </div>
+                                    <p class="text-gray-600 text-sm mb-3">${event.description || '暂无描述'}</p>
+                                    <div class="flex items-center justify-between text-xs text-gray-500">
+                                        <span><i class="fas fa-building mr-1"></i>${getDeptName(event.dept)}</span>
+                                        <span><i class="fas fa-users mr-1"></i>${event.participants.length}人参与</span>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+                container.appendChild(item);
+            });
+        }
+
+        function getFilteredEvents() {
+            return events.filter(event => {
+                const deptMatch = filters.dept === 'all' || event.dept === filters.dept;
+                const typeMatch = filters.types.includes(event.type);
+                return deptMatch && typeMatch;
+            });
+        }
+
+        function filterByDept(dept) {
+            filters.dept = dept;
+            document.getElementById('deptLabel').textContent = dept === 'all' ? '所有部门' : getDeptName(dept);
+            document.getElementById('deptMenu').classList.add('hidden');
+            refreshViews();
+        }
+
+        function toggleType(type) {
+            const index = filters.types.indexOf(type);
+            const btn = document.querySelector(`button[data-type="${type}"]`);
+            
+            if (index > -1) {
+                if (filters.types.length > 1) {
+                    filters.types.splice(index, 1);
+                    btn.classList.remove('active');
+                }
+            } else {
+                filters.types.push(type);
+                btn.classList.add('active');
+            }
+            refreshViews();
+        }
+
+        function toggleFilterMenu(menu) {
+            const menuEl = document.getElementById(menu + 'Menu');
+            menuEl.classList.toggle('hidden');
+        }
+
+        function toggleView(view) {
+            currentView = view;
+            document.getElementById('calendarView').classList.add('hidden');
+            document.getElementById('kanbanView').classList.add('hidden');
+            document.getElementById('timelineView').classList.add('hidden');
+            
+            document.getElementById(view + 'View').classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-white/20');
+            });
+            event.target.closest('button').classList.add('bg-white/20');
+        }
+
+        function refreshViews() {
+            renderCalendar();
+            renderKanban();
+            renderTimeline();
+            updateStats();
+        }
+
+        function changeMonth(delta) {
+            if (currentCalendarMode === 'week') {
+                currentDate.setDate(currentDate.getDate() + (7 * delta));
+            } else {
+                currentDate.setMonth(currentDate.getMonth() + delta);
+            }
+            reloadMonthAndRefreshViews();
+        }
+
+        function setToday() {
+            currentDate = new Date();
+            reloadMonthAndRefreshViews();
+        }
+
+        function setCalendarMode(mode) {
+            currentCalendarMode = mode;
+            const monthBtn = document.getElementById('calendarModeMonth');
+            const weekBtn = document.getElementById('calendarModeWeek');
+            if (mode === 'week') {
+                weekBtn.classList.add('bg-white', 'shadow-sm', 'text-gray-800');
+                weekBtn.classList.remove('text-gray-600');
+                monthBtn.classList.remove('bg-white', 'shadow-sm', 'text-gray-800');
+                monthBtn.classList.add('text-gray-600');
+            } else {
+                monthBtn.classList.add('bg-white', 'shadow-sm', 'text-gray-800');
+                monthBtn.classList.remove('text-gray-600');
+                weekBtn.classList.remove('bg-white', 'shadow-sm', 'text-gray-800');
+                weekBtn.classList.add('text-gray-600');
+            }
+            renderCalendar();
+            updateStats();
+        }
+
+        function openModal() {
+            document.getElementById('eventModal').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('eventModal').classList.add('hidden');
+            document.getElementById('eventForm').reset();
+            document.getElementById('participantTags').innerHTML = '';
+            editingEventId = null;
+            document.getElementById('eventModalTitle').innerHTML = '<i class="fas fa-calendar-plus mr-2"></i>新建精益活动';
+        }
+
+        function showDetail(event) {
+            selectedEvent = event;
+            const header = document.getElementById('detailHeader');
+            header.className = `p-6 text-white type-${event.type}`;
+            
+            document.getElementById('detailType').textContent = getTypeName(event.type);
+            document.getElementById('detailTitle').textContent = event.title;
+            document.getElementById('detailDate').textContent = `${formatDate(event.start)} - ${formatDate(event.end)}`;
+            document.getElementById('detailDept').textContent = getDeptName(event.dept);
+            document.getElementById('detailPriority').textContent = getPriorityName(event.priority);
+            document.getElementById('detailPriority').className = `px-2 py-1 rounded text-xs font-medium bg-${event.priority === 'high' ? 'red' : event.priority === 'medium' ? 'yellow' : 'green'}-100 text-${event.priority === 'high' ? 'red' : event.priority === 'medium' ? 'yellow' : 'green'}-700`;
+            document.getElementById('detailDesc').textContent = event.description;
+            
+            const participantsContainer = document.getElementById('detailParticipants');
+            participantsContainer.innerHTML = event.participants.map(p => 
+                `<span class="px-3 py-1 bg-gray-100 rounded-full text-sm text-gray-700">${p}</span>`
+            ).join('');
+            
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function closeDetail() {
+            document.getElementById('detailModal').classList.add('hidden');
+            selectedEvent = null;
+        }
+
+        function editCurrentEvent() {
+            if (!selectedEvent) {
+                showToast('未选择活动', 'info');
+                return;
+            }
+            editingEventId = selectedEvent.id;
+
+            const form = document.getElementById('eventForm');
+            const titleInput = form.querySelector('input[type="text"]');
+            const typeSelect = form.querySelectorAll('select')[0];
+            const deptSelect = form.querySelectorAll('select')[1];
+            const startInput = form.querySelectorAll('input[type="date"]')[0];
+            const endInput = form.querySelectorAll('input[type="date"]')[1];
+            const statusSelect = form.querySelectorAll('select')[2];
+            const descTextarea = form.querySelector('textarea');
+
+            titleInput.value = selectedEvent.title || '';
+            typeSelect.value = selectedEvent.type || 'training';
+            deptSelect.value = selectedEvent.dept || 'production';
+            startInput.value = selectedEvent.start || '';
+            endInput.value = selectedEvent.end || selectedEvent.start || '';
+            statusSelect.value = selectedEvent.status || 'planned';
+            descTextarea.value = selectedEvent.description || '';
+
+            const priorityRadio = form.querySelector(`input[name="priority"][value="${selectedEvent.priority || 'medium'}"]`);
+            if (priorityRadio) {
+                priorityRadio.checked = true;
+            }
+
+            const tags = document.getElementById('participantTags');
+            tags.innerHTML = '';
+            (selectedEvent.participants || []).forEach(name => {
+                const safeName = String(name || '').trim();
+                if (!safeName) {
+                    return;
+                }
+                const tag = document.createElement('span');
+                tag.className = 'px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm flex items-center gap-2';
+                tag.innerHTML = `${safeName} <i class="fas fa-times cursor-pointer hover:text-indigo-900" onclick="this.parentElement.remove()"></i>`;
+                tags.appendChild(tag);
+            });
+
+            document.getElementById('eventModalTitle').innerHTML = '<i class="fas fa-edit mr-2"></i>编辑精益活动';
+            closeDetail();
+            openModal();
+        }
+
+        async function deleteCurrentEvent() {
+            if (!selectedEvent) {
+                showToast('未选择活动', 'info');
+                return;
+            }
+            const ok = window.confirm(`确定删除活动「${selectedEvent.title || ''}」吗？`);
+            if (!ok) {
+                return;
+            }
+            try {
+                await apiPost('/api/events/delete', { id: Number(selectedEvent.id), operatorId: DEFAULT_CREATOR_ID });
+                closeDetail();
+                await reloadMonthAndRefreshViews();
+                showToast('活动删除成功！', 'success');
+            } catch (err) {
+                showToast(err && err.message ? err.message : '活动删除失败', 'info');
+            }
+        }
+
+        async function saveEvent(e) {
+            e.preventDefault();
+            const isEditMode = Boolean(editingEventId);
+            const eventId = editingEventId;
+            
+            const newEvent = {
+                title: e.target.querySelector('input[type="text"]').value,
+                type: e.target.querySelector('select').value,
+                deptId: deptCodeToId[e.target.querySelectorAll('select')[1].value],
+                startDate: e.target.querySelector('input[type="date"]').value,
+                endDate: e.target.querySelectorAll('input[type="date"]')[1].value,
+                priority: e.target.querySelector('input[name="priority"]:checked').value,
+                status: e.target.querySelectorAll('select')[2].value,
+                description: e.target.querySelector('textarea').value,
+                creatorId: DEFAULT_CREATOR_ID,
+                participants: Array.from(document.querySelectorAll('#participantTags span')).map(s => s.textContent)
+            };
+            
+            try {
+                if (isEditMode) {
+                    await apiPost('/api/events/update', { ...newEvent, id: Number(eventId) });
+                } else {
+                    await apiPost('/api/events', newEvent);
+                }
+                closeModal();
+                await reloadMonthAndRefreshViews();
+                showToast(isEditMode ? '活动更新成功！' : '活动创建成功！', 'success');
+            } catch (err) {
+                showToast(err && err.message ? err.message : (isEditMode ? '活动更新失败' : '活动创建失败'), 'info');
+            }
+        }
+
+        function addParticipant() {
+            const input = document.getElementById('participantInput');
+            const name = input.value.trim();
+            if (name) {
+                const tag = document.createElement('span');
+                tag.className = 'px-3 py-1 bg-indigo-100 text-indigo-700 rounded-full text-sm flex items-center gap-2';
+                tag.innerHTML = `${name} <i class="fas fa-times cursor-pointer hover:text-indigo-900" onclick="this.parentElement.remove()"></i>`;
+                document.getElementById('participantTags').appendChild(tag);
+                input.value = '';
+            }
+        }
+
+        let notificationItems = [];
+        let editingNoticeId = null;
+
+        async function toggleNotifications() {
+            const panel = document.getElementById('notificationPanel');
+            const willOpen = panel.classList.contains('translate-x-full');
+            panel.classList.toggle('translate-x-full');
+            if (willOpen) {
+                await reloadNotificationsAndRender();
+            }
+        }
+
+        async function reloadNotificationsAndRender() {
+            try {
+                const query = new URLSearchParams({ receiverId: String(DEFAULT_CREATOR_ID) });
+                const data = await apiGet(`/api/notifications?${query.toString()}`);
+                notificationItems = Array.isArray(data) ? data : [];
+                renderNotificationList();
+                await refreshUnreadCount();
+            } catch (e) {
+                showToast(e && e.message ? e.message : '加载通知失败', 'info');
+            }
+        }
+
+        async function refreshUnreadCount() {
+            try {
+                const count = await apiGet(`/api/notifications/unread/count?receiverId=${DEFAULT_CREATOR_ID}`);
+                const el = document.getElementById('notifCount');
+                const c = Number(count || 0);
+                if (el) {
+                    if (c <= 0) {
+                        el.classList.add('hidden');
+                        el.textContent = '0';
+                    } else {
+                        el.classList.remove('hidden');
+                        el.textContent = c > 99 ? '99+' : String(c);
+                    }
+                }
+            } catch (e) {
+            }
+        }
+
+        function getNotifTypeStyle(type) {
+            const styles = {
+                training: { bg: 'bg-blue-50', border: 'border-blue-500', title: 'text-blue-900', text: 'text-blue-700', time: 'text-blue-500', btn: 'text-blue-400 hover:text-blue-600' },
+                kaizen: { bg: 'bg-green-50', border: 'border-green-500', title: 'text-green-900', text: 'text-green-700', time: 'text-green-500', btn: 'text-green-400 hover:text-green-600' },
+                audit: { bg: 'bg-yellow-50', border: 'border-yellow-500', title: 'text-yellow-900', text: 'text-yellow-700', time: 'text-yellow-500', btn: 'text-yellow-400 hover:text-yellow-600' },
+                project: { bg: 'bg-purple-50', border: 'border-purple-500', title: 'text-purple-900', text: 'text-purple-700', time: 'text-purple-500', btn: 'text-purple-400 hover:text-purple-600' },
+                notice: { bg: 'bg-indigo-50', border: 'border-indigo-500', title: 'text-indigo-900', text: 'text-indigo-700', time: 'text-indigo-500', btn: 'text-indigo-400 hover:text-indigo-600' },
+            };
+            return styles[type] || styles.notice;
+        }
+
+        function renderNotificationList() {
+            const listEl = document.getElementById('notificationList');
+            if (!listEl) {
+                return;
+            }
+            listEl.innerHTML = '';
+            if (!notificationItems || notificationItems.length === 0) {
+                const empty = document.createElement('div');
+                empty.className = 'text-gray-400 text-sm text-center py-10';
+                empty.textContent = '暂无通知';
+                listEl.appendChild(empty);
+                return;
+            }
+
+            notificationItems.forEach(n => {
+                const style = getNotifTypeStyle(n.type);
+                const item = document.createElement('div');
+                item.className = `notification-toast p-4 ${style.bg} border-l-4 ${style.border} rounded-r-lg shadow-sm`;
+
+                const timeText = n.publishTime || n.createTime || '';
+                const isRead = Number(n.isRead) === 1;
+                const title = n.title || '';
+                const content = n.content || '';
+                const noticeId = n.noticeId;
+
+                item.innerHTML = `
+                    <div class="flex justify-between items-start gap-3">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <h4 class="font-semibold ${style.title} text-sm truncate">${title}</h4>
+                                ${isRead ? '' : '<span class="text-xs px-2 py-0.5 rounded-full bg-red-100 text-red-600">未读</span>'}
+                            </div>
+                            <p class="${style.text} text-sm mt-1 break-words">${content}</p>
+                            <span class="text-xs ${style.time} mt-2 block">${timeText}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            ${isRead ? '' : `<button class="${style.btn}" onclick="markNotificationRead(${Number(n.id)})"><i class="fas fa-check"></i></button>`}
+                            <button class="text-gray-400 hover:text-gray-600" onclick='openNotificationModal(${JSON.stringify(n)})'><i class="fas fa-edit"></i></button>
+                            <button class="text-red-400 hover:text-red-600" onclick="deleteNotice(${Number(noticeId)})"><i class="fas fa-trash"></i></button>
+                        </div>
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+
+        async function markNotificationRead(notificationId) {
+            try {
+                await apiPost('/api/notifications/read', { notificationId });
+                await reloadNotificationsAndRender();
+            } catch (e) {
+                showToast(e && e.message ? e.message : '标记已读失败', 'info');
+            }
+        }
+
+        function openNotificationModal(notification) {
+            const modal = document.getElementById('notificationModal');
+            modal.classList.remove('hidden');
+            const titleEl = document.getElementById('notificationModalTitle');
+            const isEdit = notification && notification.noticeId;
+            editingNoticeId = isEdit ? Number(notification.noticeId) : null;
+            titleEl.innerHTML = isEdit ? '<i class="fas fa-bell mr-2"></i>编辑通知' : '<i class="fas fa-bell mr-2"></i>新增通知';
+
+            document.getElementById('notifTitle').value = isEdit ? (notification.title || '') : '';
+            document.getElementById('notifContent').value = isEdit ? (notification.content || '') : '';
+            document.getElementById('notifType').value = isEdit ? (notification.type || 'notice') : 'notice';
+            document.getElementById('notifEventId').value = isEdit && notification.eventId ? String(notification.eventId) : '';
+            document.getElementById('notifReceivers').value = '';
+        }
+
+        function closeNotificationModal() {
+            document.getElementById('notificationModal').classList.add('hidden');
+            document.getElementById('notificationForm').reset();
+            editingNoticeId = null;
+            document.getElementById('notificationModalTitle').innerHTML = '<i class="fas fa-bell mr-2"></i>新增通知';
+        }
+
+        async function submitNotification(e) {
+            e.preventDefault();
+            const title = document.getElementById('notifTitle').value.trim();
+            const content = document.getElementById('notifContent').value.trim();
+            const type = document.getElementById('notifType').value;
+            const eventIdStr = document.getElementById('notifEventId').value.trim();
+            const receiversStr = document.getElementById('notifReceivers').value.trim();
+
+            const receiverIds = receiversStr
+                ? receiversStr.split(',').map(s => Number(s.trim())).filter(n => Number.isFinite(n) && n > 0)
+                : [];
+
+            try {
+                if (editingNoticeId) {
+                    await apiPost('/api/notifications/update', {
+                        noticeId: editingNoticeId,
+                        title,
+                        content,
+                        type,
+                        eventId: eventIdStr ? Number(eventIdStr) : null,
+                    });
+                    showToast('通知更新成功！', 'success');
+                } else {
+                    await apiPost('/api/notifications', {
+                        title,
+                        content,
+                        type,
+                        eventId: eventIdStr ? Number(eventIdStr) : null,
+                        senderId: DEFAULT_CREATOR_ID,
+                        receiverIds: receiverIds.length ? receiverIds : null,
+                    });
+                    showToast('通知发布成功！', 'success');
+                }
+                closeNotificationModal();
+                await reloadNotificationsAndRender();
+            } catch (err) {
+                showToast(err && err.message ? err.message : '操作失败', 'info');
+            }
+        }
+
+        async function deleteNotice(noticeId) {
+            if (!noticeId) {
+                return;
+            }
+            try {
+                await apiPost('/api/notifications/delete', { noticeId, operatorId: DEFAULT_CREATOR_ID });
+                showToast('通知删除成功！', 'success');
+                await reloadNotificationsAndRender();
+            } catch (e) {
+                showToast(e && e.message ? e.message : '删除失败', 'info');
+            }
+        }
+
+        function getDeptName(dept) {
+            const names = {
+                production: '生产制造部',
+                quality: '质量管理部',
+                logistics: '供应链物流',
+                engineering: '工程技术部',
+                admin: '行政人事部'
+            };
+            return names[dept] || dept;
+        }
+
+        function getTypeName(type) {
+            const names = {
+                training: '培训',
+                kaizen: '改善',
+                audit: '审核',
+                project: '项目'
+            };
+            return names[type] || type;
+        }
+
+        function getPriorityName(priority) {
+            const names = {
+                high: '高优先级',
+                medium: '中优先级',
+                low: '低优先级'
+            };
+            return names[priority] || priority;
+        }
+
+        function formatDate(dateStr) {
+            const date = new Date(dateStr);
+            return `${date.getMonth() + 1}月${date.getDate()}日`;
+        }
+
+        function formatMonth(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            return `${year}-${month}`;
+        }
+
+        function dateFromYmd(ymd) {
+            const parts = String(ymd || '').split('-').map(v => parseInt(v, 10));
+            if (parts.length !== 3 || parts.some(n => Number.isNaN(n))) {
+                return null;
+            }
+            return new Date(parts[0], parts[1] - 1, parts[2]);
+        }
+
+        function mapApiEvents(data) {
+            return (data || []).map(e => ({
+                id: e.id,
+                title: e.title,
+                type: e.type,
+                dept: deptIdToCode[String(e.deptId)] || 'production',
+                start: e.startDate,
+                end: e.endDate || e.startDate,
+                priority: e.priority,
+                status: e.status,
+                description: e.description || '',
+                participants: Array.isArray(e.participants) ? e.participants : [],
+            }));
+        }
+
+        async function getMonthEvents(month) {
+            if (monthEventsCache[month]) {
+                return monthEventsCache[month];
+            }
+            const data = await apiGet(`/api/events?${new URLSearchParams({ month }).toString()}`);
+            const mapped = mapApiEvents(data);
+            monthEventsCache[month] = mapped;
+            return mapped;
+        }
+
+        function applyFilters(eventList) {
+            return eventList.filter(event => {
+                const deptMatch = filters.dept === 'all' || event.dept === filters.dept;
+                const typeMatch = filters.types.includes(event.type);
+                return deptMatch && typeMatch;
+            });
+        }
+
+        async function getEventsForRange(rangeStart, rangeEnd) {
+            const months = [];
+            let cursor = new Date(rangeStart.getFullYear(), rangeStart.getMonth(), 1);
+            const endCursor = new Date(rangeEnd.getFullYear(), rangeEnd.getMonth(), 1);
+            while (cursor <= endCursor) {
+                months.push(formatMonth(cursor));
+                cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+            }
+            const results = [];
+            for (const month of months) {
+                const list = await getMonthEvents(month);
+                results.push(...list);
+            }
+            return results;
+        }
+
+        function countEventsInRange(eventList, rangeStart, rangeEnd) {
+            return eventList.filter(e => {
+                const start = dateFromYmd(e.start);
+                const end = dateFromYmd(e.end) || start;
+                if (!start || !end) {
+                    return false;
+                }
+                return start <= rangeEnd && end >= rangeStart;
+            }).length;
+        }
+
+        async function updateTotalDelta(rangeStart, rangeEnd, currentCount) {
+            const deltaEl = document.getElementById('totalDelta');
+            if (!deltaEl) {
+                return;
+            }
+            const isWeek = currentCalendarMode === 'week';
+            const label = isWeek ? '较上周' : '较上月';
+            const prevStart = new Date(rangeStart);
+            const prevEnd = new Date(rangeEnd);
+            if (isWeek) {
+                prevStart.setDate(prevStart.getDate() - 7);
+                prevEnd.setDate(prevEnd.getDate() - 7);
+            } else {
+                prevStart.setMonth(prevStart.getMonth() - 1);
+                prevEnd.setMonth(prevEnd.getMonth() - 1);
+            }
+            try {
+                const prevEvents = await getEventsForRange(prevStart, prevEnd);
+                const prevFiltered = applyFilters(prevEvents);
+                const prevCount = countEventsInRange(prevFiltered, prevStart, prevEnd);
+                const delta = currentCount - prevCount;
+                if (delta > 0) {
+                    deltaEl.className = 'mt-4 text-sm flex items-center text-red-200';
+                    deltaEl.innerHTML = `<i class="fas fa-arrow-up mr-1"></i>${label} +${delta}`;
+                } else if (delta < 0) {
+                    deltaEl.className = 'mt-4 text-sm flex items-center text-green-200';
+                    deltaEl.innerHTML = `<i class="fas fa-arrow-down mr-1"></i>${label} ${delta}`;
+                } else {
+                    deltaEl.className = 'mt-4 text-sm flex items-center text-white/80';
+                    deltaEl.innerHTML = `<i class="fas fa-minus mr-1"></i>${label} 持平 0`;
+                }
+            } catch (e) {
+                deltaEl.className = 'mt-4 text-sm flex items-center text-white/80';
+                deltaEl.innerHTML = `<i class="fas fa-minus mr-1"></i>${label} 持平 0`;
+            }
+        }
+
+        function updateStats() {
+            const filtered = getFilteredEvents();
+
+            const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
+            const endOfMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0);
+
+            const weekStart = new Date(currentDate);
+            weekStart.setDate(currentDate.getDate() - currentDate.getDay());
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekStart.getDate() + 6);
+
+            const rangeStart = currentCalendarMode === 'week' ? weekStart : startOfMonth(currentDate);
+            const rangeEnd = currentCalendarMode === 'week' ? weekEnd : endOfMonth(currentDate);
+
+            const inRange = filtered.filter(e => {
+                const start = dateFromYmd(e.start);
+                const end = dateFromYmd(e.end) || start;
+                if (!start || !end) {
+                    return false;
+                }
+                return start <= rangeEnd && end >= rangeStart;
+            });
+
+            const deptSet = new Set(inRange.map(e => e.dept).filter(Boolean));
+
+            const training = inRange.filter(e => e.type === 'training');
+            const kaizen = inRange.filter(e => e.type === 'kaizen');
+
+            const totalLabelEl = document.getElementById('totalLabel');
+            if (totalLabelEl) {
+                totalLabelEl.textContent = currentCalendarMode === 'week' ? '本周活动总数' : '本月活动总数';
+            }
+
+            const totalEl = document.getElementById('totalEvents');
+            if (totalEl) {
+                totalEl.textContent = String(inRange.length);
+            }
+            updateTotalDelta(rangeStart, rangeEnd, inRange.length);
+
+            const trainingCountEl = document.getElementById('trainingCount');
+            if (trainingCountEl) {
+                trainingCountEl.textContent = String(training.length);
+            }
+
+            const trainingOngoingEl = document.getElementById('trainingOngoing');
+            if (trainingOngoingEl) {
+                trainingOngoingEl.textContent = String(training.filter(e => e.status === 'ongoing').length);
+            }
+
+            const kaizenCountEl = document.getElementById('kaizenCount');
+            if (kaizenCountEl) {
+                kaizenCountEl.textContent = String(kaizen.length);
+            }
+
+            const kaizenReviewEl = document.getElementById('kaizenReview');
+            if (kaizenReviewEl) {
+                kaizenReviewEl.textContent = String(kaizen.filter(e => e.status === 'review').length);
+            }
+
+            const deptCountEl = document.getElementById('deptCount');
+            if (deptCountEl) {
+                deptCountEl.textContent = String(deptSet.size);
+            }
+        }
+
+        function showToast(message, type = 'info') {
+            const toast = document.createElement('div');
+            toast.className = `fixed bottom-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white transform translate-y-0 transition-all duration-300 z-50 ${type === 'success' ? 'bg-green-500' : 'bg-blue-500'}`;
+            toast.innerHTML = `<i class="fas ${type === 'success' ? 'fa-check-circle' : 'fa-info-circle'} mr-2"></i>${message}`;
+            document.body.appendChild(toast);
+            setTimeout(() => {
+                toast.style.transform = 'translateY(100px)';
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        function exportData() {
+            const ymd = (date) => {
+                const y = date.getFullYear();
+                const m = String(date.getMonth() + 1).padStart(2, '0');
+                const d = String(date.getDate()).padStart(2, '0');
+                return `${y}-${m}-${d}`;
+            };
+
+            const startOfMonth = (date) => new Date(date.getFullYear(), date.getMonth(), 1);
+            const endOfMonth = (date) => new Date(date.getFullYear(), date.getMonth() + 1, 0);
+
+            const weekStart = new Date(currentDate);
+            weekStart.setDate(currentDate.getDate() - currentDate.getDay());
+            const weekEnd = new Date(weekStart);
+            weekEnd.setDate(weekStart.getDate() + 6);
+
+            const rangeStart = currentCalendarMode === 'week' ? weekStart : startOfMonth(currentDate);
+            const rangeEnd = currentCalendarMode === 'week' ? weekEnd : endOfMonth(currentDate);
+
+            const params = new URLSearchParams();
+            params.set('rangeStart', ymd(rangeStart));
+            params.set('rangeEnd', ymd(rangeEnd));
+            if (filters.dept !== 'all' && deptCodeToId[filters.dept]) {
+                params.set('deptId', String(deptCodeToId[filters.dept]));
+            }
+            (filters.types || []).forEach(t => params.append('type', t));
+
+            const url = `/api/events/export?${params.toString()}`;
+            const a = document.createElement('a');
+            a.href = url;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            showToast('开始导出...', 'info');
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!e.target.closest('.group')) {
+                document.getElementById('deptMenu').classList.add('hidden');
+            }
+        });
+    </script>
+</body>
+</html>
