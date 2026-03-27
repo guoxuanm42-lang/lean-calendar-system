@@ -2,6 +2,13 @@
 
 ## 项目简介
 精益日历系统用于统一管理精益活动，提供日历、看板与时间轴三种视图，并支持通知中心、部门筛选与统计展示。项目以 Lean Calendar HTML 为视觉与交互基准，后端基于 Spring Boot 提供 REST 接口，前端以静态页面方式托管在后端工程中。
+<img width="1920" height="929" alt="image" src="https://github.com/user-attachments/assets/da95013e-f3a7-48e0-95fc-0ca719e9504e" />
+<img width="1914" height="925" alt="image" src="https://github.com/user-attachments/assets/b13f8414-8fd6-426d-84ff-f2daf64c8663" />
+<img width="1915" height="903" alt="image" src="https://github.com/user-attachments/assets/b96b2964-333b-46e8-a434-f1c8aac0f4c4" />
+<img width="1915" height="962" alt="image" src="https://github.com/user-attachments/assets/fc60a920-cdce-413d-b929-6fd9c0dbec69" />
+<img width="1920" height="817" alt="image" src="https://github.com/user-attachments/assets/994f6972-ef7f-4705-9c3b-5426e765d110" />
+
+
 
 ## 目标与范围
 - MVP 必做：活动管理、三种视图、统计卡片、通知中心、部门筛选、基础权限与操作日志
