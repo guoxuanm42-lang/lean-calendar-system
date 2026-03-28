@@ -1,0 +1,182 @@
+# 精益日历系统数据库表结构说明
+
+来源：springboot-init-master/sql/create_lean_calendar.sql
+
+## 设计约定
+- 逻辑删除字段：is_delete（0 未删除，1 已删除）
+- 时间字段：create_time / update_time 由数据库自动维护
+- 日期字段：start_date / end_date 仅日期，不含时间
+- 主键策略：各表 id 为自增主键
+
+## 表间关系
+- Ethan_user.dept_id → Ethan_department.id
+- Ethan_user.role_id → Ethan_role.id
+- Ethan_user_role.user_id → Ethan_user.id
+- Ethan_user_role.role_id → Ethan_role.id
+- Ethan_event.dept_id → Ethan_department.id
+- Ethan_event.creator_id → Ethan_user.id
+- Ethan_event_participant.event_id → Ethan_event.id
+- Ethan_event_participant.user_id → Ethan_user.id
+- Ethan_notification.event_id → Ethan_event.id
+- Ethan_notification.sender_id → Ethan_user.id
+- Ethan_notification.receiver_id → Ethan_user.id
+- Ethan_operation_log.user_id → Ethan_user.id
+
+## Ethan_department（部门）
+用途：维护组织结构与部门筛选数据。
+- id bigint PK 自增
+- name varchar(100) 部门名称
+- parent_id bigint 上级部门
+- leader_id bigint 部门负责人
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 索引：idx_parent_id(parent_id)，idx_leader_id(leader_id)
+使用规则：
+- parent_id=0 表示顶级部门
+- 部门 id 与前端 dept code 固定映射，需保持稳定
+
+## Ethan_role（角色）
+用途：维护角色定义与编码。
+- id bigint PK 自增
+- role_name varchar(100) 角色名称
+- role_code varchar(50) 角色编码
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 唯一索引：uk_role_code(role_code)
+使用规则：
+- role_code 全局唯一
+
+## Ethan_user（用户）
+用途：系统用户与基础身份信息。
+- id bigint PK 自增
+- username varchar(100) 登录名
+- password varchar(200) 密码
+- real_name varchar(100) 真实姓名
+- dept_id bigint 部门 id
+- role_id bigint 角色 id
+- avatar varchar(512) 头像
+- status tinyint 状态
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 唯一索引：uk_username(username)
+- 索引：idx_dept_id(dept_id)，idx_role_id(role_id)
+字段含义：
+- status：1 启用，0 禁用
+使用规则：
+- username 唯一
+
+## Ethan_user_role（用户角色关系）
+用途：用户与角色多对多关系表。
+- id bigint PK 自增
+- user_id bigint 用户 id
+- role_id bigint 角色 id
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 唯一索引：uk_user_role(user_id, role_id)
+- 索引：idx_role_id(role_id)
+使用规则：
+- 同一用户与角色组合只能出现一次
+
+## Ethan_event（活动）
+用途：精益活动核心数据，驱动日历/看板/时间轴展示。
+- id bigint PK 自增
+- title varchar(200) 标题
+- type varchar(50) 类型
+- dept_id bigint 部门 id
+- start_date date 开始日期
+- end_date date 结束日期
+- priority varchar(20) 优先级
+- status varchar(20) 状态
+- description text 描述
+- participants text 参与人员
+- creator_id bigint 创建人 id
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 索引：idx_start_date(start_date)，idx_type(type)，idx_dept_id(dept_id)，idx_status(status)，idx_creator_id(creator_id)，idx_dept_date(dept_id, start_date)
+字段含义：
+- type：training / kaizen / audit / project
+- priority：high / medium / low
+- status：planned / ongoing / review / completed
+- participants：参与人员列表，JSON 数组或逗号分隔文本
+使用规则：
+- start_date 必填，end_date 可为空
+- end_date 为空表示单日活动
+
+## Ethan_event_participant（活动参与人员）
+用途：活动与参与人关系表（可选扩展）。
+- id bigint PK 自增
+- event_id bigint 活动 id
+- user_id bigint 用户 id
+- join_time datetime 参与时间
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 唯一索引：uk_event_user(event_id, user_id)
+- 索引：idx_user_id(user_id)
+使用规则：
+- event_id 与 user_id 组合唯一
+
+## Ethan_notification（通知）
+用途：通知中心数据，支持批量发布、已读标记与关联活动。
+- id bigint PK 自增
+- notice_id bigint 通知分组 id
+- title varchar(200) 标题
+- content text 内容
+- type varchar(50) 类型
+- event_id bigint 关联活动 id
+- sender_id bigint 发布人 id
+- receiver_id bigint 接收人 id
+- is_read tinyint 已读标记
+- publish_time datetime 发布时间
+- read_time datetime 阅读时间
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 索引：idx_notice_id(notice_id)，idx_event_id(event_id)，idx_receiver_id(receiver_id)，idx_is_read(is_read)，idx_receiver_read(receiver_id, is_read)
+字段含义：
+- notice_id：同一次发布的通知分组 id
+- is_read：0 未读，1 已读
+使用规则：
+- 同一 notice_id 的记录可批量更新/删除
+
+## Ethan_operation_log（操作日志）
+用途：关键操作审计记录。
+- id bigint PK 自增
+- user_id bigint 用户 id
+- operation varchar(200) 操作名称
+- method varchar(200) 请求方法与路径
+- ip varchar(50) 客户端 IP
+- create_time datetime 创建时间
+- update_time datetime 更新时间
+- is_delete tinyint 逻辑删除
+- 索引：idx_user_id(user_id)
+使用规则：
+- operation 建议固定枚举（如“创建活动”“删除活动”“标记已读”）
+
+## 示例 SQL
+### 初始化部门
+```sql
+insert into Ethan_department (id, name, parent_id, leader_id, is_delete)
+values (1, '生产制造部', 0, null, 0);
+```
+
+### 新增活动
+```sql
+insert into Ethan_event
+(title, type, dept_id, start_date, end_date, priority, status, description, participants, creator_id, is_delete)
+values
+('5S现场巡检', 'audit', 1, '2026-04-02', '2026-04-02', 'medium', 'planned', '现场5S稽核', '张三,李四', 1001, 0);
+```
+
+### 发布通知（按 notice_id 分组）
+```sql
+insert into Ethan_notification
+(notice_id, title, content, type, event_id, sender_id, receiver_id, is_read, publish_time, is_delete)
+values
+(2026040201, '现场5S巡检通知', '请按计划参与巡检', 'audit', 1, 1001, 1002, 0, now(), 0);
+```
